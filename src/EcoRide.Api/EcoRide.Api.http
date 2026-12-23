@@ -1,0 +1,66 @@
+@EcoRideApi_Host = https://localhost:7101
+@FleetAnalytics_Host = https://localhost:7201
+@ScooterId = scooter-abc-123
+
+### 1. Ingest initial IoT telemetry with voltage drop & accelerometer impact (MongoDB - Microservice B)
+POST {{FleetAnalytics_Host}}/telemetry
+Content-Type: application/json
+
+{
+  "scooterId": "{{ScooterId}}",
+  "batteryLevel": 28.0,
+  "voltage": 35.4,
+  "gForce": 1.0,
+  "latitude": 40.416775,
+  "longitude": -3.703790,
+  "timestampUtc": "2026-05-24T10:11:00Z",
+  "notes": "Normal riding telemetry"
+}
+
+### 2. Ingest collision event telemetry (G-Force > 2.1) into MongoDB
+POST {{FleetAnalytics_Host}}/telemetry
+Content-Type: application/json
+
+{
+  "scooterId": "{{ScooterId}}",
+  "batteryLevel": 14.0,
+  "voltage": 31.2,
+  "gForce": 2.45,
+  "latitude": 40.420100,
+  "longitude": -3.699200,
+  "timestampUtc": "2026-05-24T10:14:02Z",
+  "notes": "Accelerometer impact spike detected"
+}
+
+### 3. Start a new Trip (CQRS Command -> EF Core SQL Server - Microservice A)
+# @name startTrip
+POST {{EcoRideApi_Host}}/trips/start
+Content-Type: application/json
+
+{
+  "riderId": "rider-001",
+  "scooterId": "{{ScooterId}}",
+  "startLatitude": 40.416775,
+  "startLongitude": -3.703790,
+  "initialBatteryLevel": 28.0
+}
+
+### 4. Complete the Trip with critical battery (< 15%) -> Triggers Secure gRPC LockVehicle + Semantic Kernel AI Report
+@tripId = {{startTrip.response.body.tripId}}
+POST {{EcoRideApi_Host}}/trips/{{tripId}}/complete
+Content-Type: application/json
+
+{
+  "endLatitude": 40.425000,
+  "endLongitude": -3.695000,
+  "finalBatteryLevel": 9.0
+}
+
+### 5. Query Trip History (CQRS Query -> Dapper direct SQL - Microservice A)
+GET {{EcoRideApi_Host}}/trips/history?riderId=rider-001&limit=20
+
+### 6. Verify Scooter Lock Status in MongoDB (Microservice B)
+GET {{FleetAnalytics_Host}}/vehicles/{{ScooterId}}/status
+
+### 7. Request On-Demand Semantic Kernel AI Predictive Maintenance Diagnosis (Microservice B)
+GET {{FleetAnalytics_Host}}/telemetry/{{ScooterId}}/diagnose

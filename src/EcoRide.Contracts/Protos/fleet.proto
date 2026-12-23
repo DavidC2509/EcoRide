@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+option csharp_namespace = "EcoRide.Contracts.Grpc";
+
+package fleet;
+
+// Synchronous high-performance gRPC contract between Trip Service (EcoRide.Api)
+// and Fleet Analytics (EcoRide.FleetAnalytics).
+service FleetService {
+  // Immediately locks a scooter in MongoDB upon critical battery or impact alerts
+  // and returns an optional Semantic Kernel predictive maintenance diagnosis.
+  rpc LockVehicle (LockVehicleRequest) returns (LockVehicleResponse);
+
+  // Ingests high-frequency IoT telemetry for a scooter.
+  rpc ReportTelemetry (TelemetryRequest) returns (TelemetryResponse);
+}
+
+message LockVehicleRequest {
+  string scooter_id = 1;
+  double battery_level = 2;
+  string reason = 3;
+  double latitude = 4;
+  double longitude = 5;
+}
+
+message LockVehicleResponse {
+  bool locked = 1;
+  string status_message = 2;
+  string ai_diagnostic_report = 3;
+}
+
+message TelemetryRequest {
+  string scooter_id = 1;
+  double battery_level = 2;
+  double voltage = 3;
+  double g_force = 4;
+  double latitude = 5;
+  double longitude = 6;
+  string timestamp_utc = 7;
+}
+
+message TelemetryResponse {
+  bool accepted = 1;
+  string telemetry_id = 2;
+}
